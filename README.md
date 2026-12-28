@@ -24,6 +24,7 @@
 
 - Kaui 4.0 (included)
 - MariaDB 11.8 (included)
+- At least 1 GB each for KillBill and Kaui. On the Free plan both services show a memory notice.
 
 ### Deployment Dependencies
 
@@ -36,9 +37,9 @@
 
 **Sign in.** When the deploy is done, open the Kaui service's domain. Sign in as `admin` with `ADMIN_PASSWORD` from the KillBill service's **Variables** tab.
 
-**First steps.** Kill Bill needs a catalog: the list of your products, plans and prices. Add one in Kaui under your tenant, or upload it as XML to `/1.0/kb/catalog/xml`. The [subscription guide](https://docs.killbill.io/latest/userguide_subscription.html) explains the format.
+**First steps.** A catalog lists your products, plans and prices. Add one in Kaui under your tenant, or upload it as XML to `/1.0/kb/catalog/xml`. The [subscription guide](https://docs.killbill.io/latest/userguide_subscription.html) explains the format.
 
-**Call the API from your app.** An app in the same Railway project uses `http://${{KillBill.RAILWAY_PRIVATE_DOMAIN}}:8080`. Every request needs the user and the tenant:
+**Call the API from your app.** An app in the same Railway project uses `http://${{KillBill.RAILWAY_PRIVATE_DOMAIN}}:8080`. For a tenant request, pass both the user credentials and the tenant keys.
 
 ```
 curl -u "admin:$ADMIN_PASSWORD" \
@@ -49,7 +50,7 @@ curl -u "admin:$ADMIN_PASSWORD" \
 
 An app somewhere else needs a public address: in the KillBill service open **Settings → Networking**, generate a domain and choose port 8080. From outside, only the API under `/1.0/kb/` and the plugins' own addresses under `/plugins/` answer. Metrics, health details, the API browser, the server log and the plugin installer stay private.
 
-**Payment plugins.** Set `KILLBILL_PLUGINS` in the KillBill service, such as `stripe` or `stripe,analytics`, and redeploy it. The names are `stripe`, `adyen`, `braintree`, `gocardless` and `analytics`. Then give the tenant your provider's keys, in Kaui or over the API; [each plugin's page](https://github.com/killbill/killbill-stripe-plugin) lists them. Plugins stay on the volume. Taking a name out removes the plugin and keeps its tables.
+**Payment plugins.** Set `KILLBILL_PLUGINS` in the KillBill service, such as `stripe` or `stripe,analytics`, and redeploy it. The names are `stripe`, `adyen`, `braintree`, `gocardless` and `analytics`. Then give the tenant your provider's keys, in Kaui or over the API. For Stripe, see the [plugin instructions](https://github.com/killbill/killbill-stripe-plugin). Plugins stay on the volume. Taking a name out removes the plugin and keeps its tables.
 
 **Change the password.** Set a new `ADMIN_PASSWORD` in the KillBill service, redeploy it, then redeploy Kaui. Everybody who was signed in has to sign in again. You can add more users with their own roles in Kaui.
 
@@ -59,12 +60,14 @@ An app somewhere else needs a public address: in the KillBill service open **Set
 
 **Backups.** Use [volume backups](https://docs.railway.com/volumes/backups) for the MariaDB volume, which holds all accounts and invoices. Take one before an update.
 
-**Memory.** MEMORY
+**Memory and cost.** At a 1 GB cap per service, a test with 102 accounts used about 0.46 GB for Kill Bill, 0.88 GB for Kaui and 0.11 GB for MariaDB after sign-in. Together that's roughly $14.50 a month in RAM at [Railway's usage rates](https://docs.railway.com/pricing). CPU, volumes and traffic cost extra. Kaui has little room to spare at 1 GB. Allow more for busy teams or additional plugins.
 
-**Speed.** SPEED
+**Startup and speed.** Allow two to three minutes for the services to start together. In a test using sample subscriptions and recorded payments, 768 API calls completed in 31 seconds. The median response took 0.22 seconds and 95% took 0.60 seconds or less. This test used no live payment gateway.
+
+**Keep the keys.** Save `KAUI_SECRET_KEY_BASE` securely along with the tenant credentials. Kaui needs it to read the stored tenant secrets after a restore. Back up the KillBill volume at `/data` as well if you install plugins.
 
 ## Why Deploy Kill Bill on Railway?
 
-Railway gives Kaui an HTTPS address, keeps Kill Bill and its database on a private network and redeploys without losing invoices. There is no fee per invoice or customer: you pay for the memory and storage the three services use, and your payment provider's own fee.
+Railway gives Kaui an HTTPS address, keeps Kill Bill and its database on a private network and redeploys without losing invoices. You pay for the resources the three services use and your payment provider's fees.
 
-This is an independent community template, not affiliated with The Billing Project, LLC or the Kill Bill project. The wrapper is MIT licensed. Kill Bill and Kaui are licensed under the [Apache License 2.0](https://github.com/killbill/killbill/blob/master/LICENSE).
+Two Workspaces maintains this independent community template. The wrapper is MIT licensed. Kill Bill and Kaui are licensed under the [Apache License 2.0](https://github.com/killbill/killbill/blob/master/LICENSE).
