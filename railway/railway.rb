@@ -26,4 +26,15 @@ KauiStandalone::Application.config.after_initialize do
   rescue StandardError => e
     warn "railway: Kaui could not store the first tenant (#{e.class}: #{e.message}); add it under Admin, Tenants"
   end
+  # The list of assets is made by the first request, and other requests in that moment fail with
+  # error 500. So it is made here, before anybody can ask, and the sign-in page is rendered once.
+  begin
+    Rails.application.precompiled_assets
+    env = Rack::MockRequest.env_for('http://localhost/users/sign_in', 'HTTP_X_FORWARDED_PROTO' => 'https')
+    status, _headers, body = Rails.application.call(env)
+    body.close if body.respond_to?(:close)
+    warn "railway: warming up the sign-in page gave HTTP #{status}" unless status == 200
+  rescue StandardError => e
+    warn "railway: could not warm up the sign-in page (#{e.class}: #{e.message})"
+  end
 end
