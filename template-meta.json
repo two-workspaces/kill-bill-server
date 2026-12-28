@@ -3,5 +3,6 @@
   "short_name": "Kill Bill Server",
   "description": "Subscription billing, recurring invoices and payments with an admin site",
   "category": "Other",
-  "image": "https://raw.githubusercontent.com/two-workspaces/kill-bill-server/main/icon.svg"
+  "image": "https://raw.githubusercontent.com/two-workspaces/kill-bill-server/main/icon.svg",
+  "id": "6aa968c4-e5fd-4eff-99a7-b5ebce7a816e"
 }
