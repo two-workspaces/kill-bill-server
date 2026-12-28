@@ -1,0 +1,226 @@
+{
+  "buckets": {},
+  "services": {
+    "5b0f1c52-8f0e-4a35-9d57-3c1f7f0f8a11": {
+      "icon": "https://raw.githubusercontent.com/two-workspaces/kill-bill-server/main/icon.svg",
+      "name": "Kaui",
+      "build": {},
+      "source": {
+        "image": "ghcr.io/two-workspaces/kill-bill-server/kaui:523b697"
+      },
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": "/health",
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "volumeMounts": {},
+      "networking": {
+        "serviceDomains": {
+          "<hasDomain>:8080": {
+            "port": 8080
+          }
+        },
+        "tcpProxies": {}
+      },
+      "variables": {
+        "ADMIN_PASSWORD": {
+          "defaultValue": "${{KillBill.ADMIN_PASSWORD}}",
+          "description": "Password for the user admin, taken from the KillBill service. Change it there.",
+          "isOptional": false
+        },
+        "KAUI_KILLBILL_URL": {
+          "defaultValue": "http://${{KillBill.RAILWAY_PRIVATE_DOMAIN}}:8080",
+          "description": "Kill Bill on the private network; leave as is.",
+          "isOptional": false
+        },
+        "KILLBILL_API_KEY": {
+          "defaultValue": "${{KillBill.KILLBILL_API_KEY}}",
+          "description": "Key of the first tenant, from the KillBill service; leave as is.",
+          "isOptional": false
+        },
+        "KILLBILL_API_SECRET": {
+          "defaultValue": "${{KillBill.KILLBILL_API_SECRET}}",
+          "description": "Secret of the first tenant, from the KillBill service; leave as is.",
+          "isOptional": false
+        },
+        "KAUI_SECRET_KEY_BASE": {
+          "defaultValue": "${{secret(64, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Generated key that signs sign-ins and encrypts the tenants' secrets in Kaui's database. Keep it.",
+          "isOptional": false
+        },
+        "DB_HOST": {
+          "defaultValue": "${{MariaDB.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "MariaDB on the private network; leave as is.",
+          "isOptional": false
+        },
+        "DB_NAME": {
+          "defaultValue": "kaui",
+          "description": "Kaui's own database; leave as is.",
+          "isOptional": false
+        },
+        "DB_USER": {
+          "defaultValue": "kaui",
+          "description": "Database user; leave as is.",
+          "isOptional": false
+        },
+        "DB_PASSWORD": {
+          "defaultValue": "${{MariaDB.KAUI_DB_PASSWORD}}",
+          "description": "Password from MariaDB; leave as is.",
+          "isOptional": false
+        },
+        "PORT": {
+          "defaultValue": "8080",
+          "description": "Port the site listens on; the public domain uses it. Leave as is.",
+          "isOptional": false
+        },
+        "RAILWAY_HEALTHCHECK_TIMEOUT_SEC": {
+          "defaultValue": "900",
+          "description": "Time for the first start, which waits for MariaDB and Kill Bill.",
+          "isOptional": false
+        },
+        "RAILWAY_DEPLOYMENT_DRAINING_SECONDS": {
+          "defaultValue": "30",
+          "description": "Time to finish open requests before a redeploy.",
+          "isOptional": false
+        }
+      }
+    },
+    "a2f6d7c4-61b9-4e0b-8c3d-92e5b7a4d622": {
+      "icon": "https://raw.githubusercontent.com/two-workspaces/kill-bill-server/main/icon.svg",
+      "name": "KillBill",
+      "build": {},
+      "source": {
+        "image": "ghcr.io/two-workspaces/kill-bill-server:523b697"
+      },
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": "/1.0/healthcheck",
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "requiredMountPath": "/data"
+      },
+      "volumeMounts": {
+        "0d9a6f0e-7f57-4c0c-a1d5-58d1c26c1f33": {
+          "mountPath": "/data"
+        }
+      },
+      "networking": {
+        "serviceDomains": {},
+        "tcpProxies": {}
+      },
+      "variables": {
+        "ADMIN_PASSWORD": {
+          "defaultValue": "${{secret(24, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Generated password of the user admin, for Kaui and the API. To change it, set a new one and redeploy KillBill, then Kaui.",
+          "isOptional": false
+        },
+        "KILLBILL_API_KEY": {
+          "defaultValue": "${{secret(20, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Generated key of the first tenant. Your app sends it as X-Killbill-ApiKey. A new value makes another tenant.",
+          "isOptional": false
+        },
+        "KILLBILL_API_SECRET": {
+          "defaultValue": "${{secret(32, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Generated secret of that tenant, sent as X-Killbill-ApiSecret. A tenant keeps the secret it was made with.",
+          "isOptional": false
+        },
+        "KILLBILL_PLUGINS": {
+          "description": "Plugins to switch on, separated by commas: stripe, adyen, braintree, gocardless, analytics.",
+          "isOptional": true
+        },
+        "DB_HOST": {
+          "defaultValue": "${{MariaDB.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "MariaDB on the private network; leave as is.",
+          "isOptional": false
+        },
+        "DB_NAME": {
+          "defaultValue": "killbill",
+          "description": "Database name; leave as is.",
+          "isOptional": false
+        },
+        "DB_USER": {
+          "defaultValue": "killbill",
+          "description": "Database user; leave as is.",
+          "isOptional": false
+        },
+        "DB_PASSWORD": {
+          "defaultValue": "${{MariaDB.KILLBILL_DB_PASSWORD}}",
+          "description": "Password from MariaDB; leave as is.",
+          "isOptional": false
+        },
+        "PORT": {
+          "defaultValue": "8080",
+          "description": "Port of the API on the private network; leave as is.",
+          "isOptional": false
+        },
+        "RAILWAY_HEALTHCHECK_TIMEOUT_SEC": {
+          "defaultValue": "600",
+          "description": "Time for the first start to wait for MariaDB and load the tables.",
+          "isOptional": false
+        },
+        "RAILWAY_DEPLOYMENT_DRAINING_SECONDS": {
+          "defaultValue": "60",
+          "description": "Time to finish open requests and running payments before a redeploy.",
+          "isOptional": false
+        }
+      }
+    },
+    "e4c8b1d0-2a7e-4f86-b5f9-1d60c9a3e744": {
+      "icon": "https://raw.githubusercontent.com/docker-library/docs/master/mariadb/logo.png",
+      "name": "MariaDB",
+      "build": {},
+      "source": {
+        "image": "mariadb:11.8.10"
+      },
+      "deploy": {
+        "startCommand": "/bin/bash -c 'd=/var/lib/mysql/data; mkdir -p $d; if [ -d $d/mysql ] && [ ! -d $d/killbill ] && [ ! -d $d/kaui ]; then echo \"The first start was cut short before any data was stored: starting over\"; find $d -mindepth 1 -delete; fi; chown mysql:mysql $d; q=$(echo Ig== | base64 -d); for n in killbill kaui; do p=$KILLBILL_DB_PASSWORD; [ $n = kaui ] && p=$KAUI_DB_PASSWORD; echo \"CREATE DATABASE IF NOT EXISTS $n;\"; echo \"CREATE USER IF NOT EXISTS $n;\"; echo \"SET PASSWORD FOR $n = PASSWORD(${q}$p${q});\"; echo \"GRANT ALL PRIVILEGES ON $n.* TO $n;\"; done > /tmp/init.sql; chown mysql:mysql /tmp/init.sql; chmod 400 /tmp/init.sql; exec docker-entrypoint.sh mariadbd --datadir=$d --init-file=/tmp/init.sql --innodb-buffer-pool-size=128M --max-connections=100 --key-buffer-size=8M --performance-schema=OFF --innodb-snapshot-isolation=OFF'",
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "requiredMountPath": "/var/lib/mysql"
+      },
+      "volumeMounts": {
+        "c7b35e92-9d14-4b6a-8e2f-6f0a4d7b9855": {
+          "mountPath": "/var/lib/mysql"
+        }
+      },
+      "networking": {
+        "serviceDomains": {},
+        "tcpProxies": {}
+      },
+      "variables": {
+        "KILLBILL_DB_PASSWORD": {
+          "defaultValue": "${{secret(32, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Generated password of the killbill database user. Applied at every start: after a change redeploy MariaDB, then KillBill.",
+          "isOptional": false
+        },
+        "KAUI_DB_PASSWORD": {
+          "defaultValue": "${{secret(32, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Generated password of the kaui database user. Applied at every start: after a change redeploy MariaDB, then Kaui.",
+          "isOptional": false
+        },
+        "MARIADB_ROOT_PASSWORD": {
+          "defaultValue": "${{secret(32, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Generated database administrator password. Set when the volume is empty.",
+          "isOptional": false
+        },
+        "MARIADB_ROOT_HOST": {
+          "defaultValue": "localhost",
+          "description": "The database administrator can sign in only from inside this service.",
+          "isOptional": false
+        },
+        "MARIADB_AUTO_UPGRADE": {
+          "defaultValue": "1",
+          "description": "Upgrades the system tables after a MariaDB version change.",
+          "isOptional": false
+        },
+        "RAILWAY_DEPLOYMENT_DRAINING_SECONDS": {
+          "defaultValue": "60",
+          "description": "Time for MariaDB to shut down cleanly.",
+          "isOptional": false
+        }
+      }
+    }
+  }
+}
