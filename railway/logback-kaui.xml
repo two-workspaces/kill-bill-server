@@ -1,11 +1,11 @@
-<!-- Plain lines on the console only: Railway keeps the logs. -->
+<!-- Plain lines on the console only: Railway keeps the logs. KAUI_LOG_LEVEL=INFO logs each request. -->
 <configuration>
   <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
     <encoder>
-      <pattern>%-5level %X{rails.actionName} [%X{req.requestId}] %msg%n</pattern>
+      <pattern>%replace(%-5level %msg){'\s+$', ''}%n%ex{12}</pattern>
     </encoder>
   </appender>
-  <root level="${KAUI_LOG_LEVEL:-INFO}">
+  <root level="${KAUI_LOG_LEVEL:-WARN}">
     <appender-ref ref="STDOUT" />
   </root>
 </configuration>
