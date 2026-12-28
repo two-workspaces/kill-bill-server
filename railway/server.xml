@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Upstream's server.xml without the shutdown port, the version in error pages and the access
+     log on disk. RewriteValve comes first, so its rules see the headers Railway's edge sent
+     before RemoteIpValve takes them out. -->
+<Server port="-1" shutdown="SHUTDOWN">
+  <Listener className="org.apache.catalina.core.JreMemoryLeakPreventionListener" />
+  <Listener className="org.apache.catalina.mbeans.GlobalResourcesLifecycleListener" />
+  <Listener className="org.apache.catalina.core.ThreadLocalLeakPreventionListener" />
+  <Service name="Catalina">
+    <Executor name="tomcatThreadPool" namePrefix="http-"
+              maxThreads="${TOMCAT_MAX_THREADS}" minSpareThreads="4" maxIdleTime="30000" />
+    <Connector executor="tomcatThreadPool" port="${PORT}" protocol="org.apache.coyote.http11.Http11NioProtocol"
+               connectionTimeout="20000" maxPostSize="10485760" />
+    <Engine name="Catalina" defaultHost="localhost">
+      <Host name="localhost" appBase="webapps" unpackWARs="false" autoDeploy="false">
+        <Valve className="org.apache.catalina.valves.rewrite.RewriteValve" />
+        <Valve className="org.apache.catalina.valves.RemoteIpValve"
+               protocolHeader="x-forwarded-proto" />
+        <Valve className="org.apache.catalina.valves.ErrorReportValve" showServerInfo="false" />
+      </Host>
+    </Engine>
+  </Service>
+</Server>

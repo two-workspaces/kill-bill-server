@@ -1,0 +1,119 @@
+#!/bin/bash
+# Start script for Kaui, Kill Bill's admin site, on Railway: checks the variables, loads its
+# tables once, waits for Kill Bill and starts with the first tenant already chosen.
+# Anything that would crash-loop shows a page saying what to fix, and so does a Kill Bill that
+# can't start: it has no address of its own.
+set -uo pipefail
+APP=Kaui HEALTH=/health
+KEPT="Your accounts, invoices and settings are where they were."
+. /usr/local/share/railway/common.sh
+
+check_db_variables
+need KAUI_SECRET_KEY_BASE 'A-Za-z0-9._~-' 64 "It signs the sign-in cookies and encrypts the tenants' secrets."
+need ADMIN_PASSWORD 'A-Za-z0-9._~-' 12 "The template takes it from the Kill Bill service."
+need KILLBILL_API_KEY 'A-Za-z0-9._~-' 3 "The template takes it from the Kill Bill service."
+need KILLBILL_API_SECRET 'A-Za-z0-9._~-' 16 "The template takes it from the Kill Bill service."
+export KAUI_KILLBILL_URL=${KAUI_KILLBILL_URL%/}
+if ! [[ $KAUI_KILLBILL_URL =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+	notice "Fix KAUI_KILLBILL_URL" "The service variable <b>KAUI_KILLBILL_URL</b> (<code>$(esc "$KAUI_KILLBILL_URL")</code>) must be the Kill Bill service's address, such as <code>http://killbill.railway.internal:8080</code>. Set it back and redeploy."
+fi
+
+floor=${MIN_MEMORY_MB:-900}
+if [ -n "$measured" ] && [ "$mem" -lt "$floor" ]; then
+	notice "Kaui needs 1 GB of memory" "This service may use $mem MB. Raise its memory limit to 1 GB or more under <b>Settings, Resource Limits</b>, or move to a plan that allows it, and redeploy. Kill Bill needs the same."
+fi
+
+wait_for_db
+schema_failed() { notice "The database could not be prepared" "Loading Kaui's tables failed; the deploy log has the reason. Fix the cause and redeploy: it picks up where it stopped."; }
+schema_init || schema_failed
+if [ -z "$(schema_state kaui)" ] && [ -n "$(db -N "$DB_NAME" -e "SHOW TABLES LIKE 'kaui_tenants'")" ]; then
+	log "the database already has Kaui's tables; leaving them as they are"
+	schema_mark kaui done
+fi
+load_sql kaui /usr/local/share/railway/sql/kaui.sql || schema_failed
+
+# Kill Bill starts at the same time and takes longer. The tenant's id is needed too, and Kill
+# Bill makes the tenant right after it starts.
+api() { printf 'user = "admin:%s"\n' "$ADMIN_PASSWORD" | curl -sS -K - -m 15 -H 'Accept: application/json' "$@"; }
+i=0
+while :; do
+	head=$(curl -s -m 10 -o /tmp/killbill.page -D - -w 'status=%{http_code}' "$KAUI_KILLBILL_URL/1.0/healthcheck" | tr -d '\r')
+	title=$(printf '%s\n' "$head" | sed -n 's/^X-Railway-Notice: //Ip')
+	why=
+	if [ -n "$title" ] && [[ $title != pending:* ]]; then
+		# Only Kill Bill's own service can show this, and it has no public address.
+		if ! cmp -s /tmp/killbill.page $notice_dir/page; then
+			placeholder "Kill Bill can't start: $title" "" ""
+			cp /tmp/killbill.page $notice_dir/page
+			sed -i 's#</body>#<p style="color:\#555">This is about the <b>Kill Bill</b> service. Kaui starts by itself once Kill Bill runs.</p></body>#' $notice_dir/page
+			cp $notice_dir/page /tmp/killbill.shown
+		fi
+	elif [[ $head == *status=200 ]]; then
+		code=$(api -o /tmp/tenant.json -w '%{http_code}' "$KAUI_KILLBILL_URL/1.0/kb/tenants?apiKey=$KILLBILL_API_KEY")
+		case $code in
+		200)
+			RAILWAY_TENANT_ID=$(python3 -Ic 'import json; print(json.load(open("/tmp/tenant.json"))["tenantId"])' 2>/dev/null)
+			code=$(api -o /dev/null -w '%{http_code}' -H "X-Killbill-ApiKey: $KILLBILL_API_KEY" -H "X-Killbill-ApiSecret: $KILLBILL_API_SECRET" "$KAUI_KILLBILL_URL/1.0/kb/catalog/versions")
+			if [ -n "$RAILWAY_TENANT_ID" ] && [ "$code" != 401 ]; then break; fi
+			why="Kill Bill doesn't accept <b>KILLBILL_API_SECRET</b> for the tenant <b>KILLBILL_API_KEY</b>. A tenant keeps the secret it was made with: set the first one back in the Kill Bill service, or choose a new <b>KILLBILL_API_KEY</b> there to make another tenant, and redeploy both services."
+			;;
+		401) why="Kill Bill refused <b>ADMIN_PASSWORD</b>. It must have the same value as in the Kill Bill service. If you just changed it there, redeploy Kill Bill and then Kaui." ;;
+		*) ;; # the tenant comes a moment after Kill Bill itself
+		esac
+	fi
+	[ $((i % 12)) = 0 ] && [ -z "$title" ] && log "waiting for Kill Bill at $KAUI_KILLBILL_URL (${head##*status=})"
+	i=$((i + 1))
+	if [ -z "$title" ] || [[ $title == pending:* ]]; then
+		pending=pending
+		# Railway shows only a deploy that passes its health check, so before the check gives up
+		# the page starts passing it: otherwise nobody would ever see what is wrong.
+		[ $SECONDS -le "${DEPENDENCY_WAIT_SECONDS:-600}" ] || pending=
+		if [ -n "$why" ] && [ $i -gt 24 ]; then
+			placeholder "Kill Bill refused Kaui" "$why$reload" ""
+			i=1
+		elif [ $i = 2 ] || { [ -z "$pending" ] && [ -e $notice_dir/page.pending ]; }; then
+			placeholder "Waiting for Kill Bill" "Kill Bill at <code>$(esc "$KAUI_KILLBILL_URL")</code> doesn't answer yet. On a first deploy this takes one to three minutes. If it lasts, look at the Kill Bill service's deploy log. Kaui starts by itself once Kill Bill answers.$reload" "$pending"
+		fi
+	fi
+	sleep 5
+done
+rm -f /tmp/killbill.page /tmp/tenant.json
+
+export KAUI_DB_ADAPTER=mysql2 KAUI_DB_USERNAME=$DB_USER KAUI_DB_PASSWORD=$DB_PASSWORD KAUI_DB_POOL=${KAUI_DB_POOL:-20}
+export KAUI_DB_URL="jdbc:mysql://$DB_HOST:$DB_PORT/$DB_NAME?useUnicode=true&connectionTimeZone=UTC&sslMode=DISABLED&allowPublicKeyRetrieval=true"
+export RAILWAY_TENANT_ID RAILWAY_TENANT_KEY=$KILLBILL_API_KEY RAILWAY_TENANT_SECRET=$KILLBILL_API_SECRET
+unset ADMIN_PASSWORD DB_PASSWORD KILLBILL_API_SECRET
+
+# Tenants' secrets are encrypted in Kaui's database. Upstream's key for that is in its public
+# source; this one comes from the generated variable.
+root=/var/lib/tomcat/webapps/ROOT/WEB-INF
+digest() { printf '%s' "$1:$KAUI_SECRET_KEY_BASE" | sha256sum | cut -c1-"$2"; }
+umask 077
+cat >/var/lib/kaui/symmetric-encryption.yml <<YML
+production:
+  ciphers:
+    - key: "$(digest tenant-secrets-key 32)"
+      iv: "$(digest tenant-secrets-iv 16)"
+      cipher_name: aes-256-cbc
+      encoding: :base64strict
+      version: 1
+YML
+umask 022
+chown tomcat:tomcat /var/lib/kaui/symmetric-encryption.yml
+export KAUI_ENCRYPTION_FILENAME=/var/lib/kaui/symmetric-encryption.yml
+
+heap=$((mem * 45 / 100))
+[ -n "$measured" ] || heap=640
+heap=$((heap < 320 ? 320 : heap > 1024 ? 1024 : heap))
+export JAVA_XMX=${JAVA_HEAP_MB:-$heap} JAVA_METASPACE=${JAVA_METASPACE:-320} JAVA_STACK=${JAVA_STACK:-2m}
+if [ -n "$measured" ] && [ "$mem" -lt 1500 ]; then
+	export JAVA_GC=${JAVA_GC:-Serial} JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-64} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-15}
+else
+	export JAVA_GC=${JAVA_GC:-G1} JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-128} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-30}
+fi
+export MALLOC_ARENA_MAX=2
+
+stop_page
+log "starting Kaui $KAUI_VERSION: $mem MB${measured:+ limit}, heap $JAVA_XMX MB, $JAVA_GC collector; sign in as admin with ADMIN_PASSWORD"
+. /usr/local/share/railway/run.sh
+run_tomcat

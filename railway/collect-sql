@@ -1,0 +1,21 @@
+#!/bin/bash
+# collect-sql JARS OUT: Kill Bill's tables (OUT/killbill.sql) and the numbered changes to them
+# (OUT/migrations), from the ddl.sql and migration files inside its own jars.
+set -euo pipefail
+jars=$1 out=$2
+mkdir -p "$out/migrations"
+: >"$out/killbill.sql"
+for jar in "$jars"/killbill-*.jar; do
+	for f in $(unzip -Z1 "$jar" | grep -E '^org/killbill/billing/[a-z]+/ddl\.sql$' || true); do
+		unzip -p "$jar" "$f" >>"$out/killbill.sql"
+		echo >>"$out/killbill.sql"
+	done
+	for f in $(unzip -Z1 "$jar" | grep -E '(^|/)migration/V[0-9]+__[A-Za-z0-9_]+\.sql$' || true); do
+		[ ! -e "$out/migrations/$(basename "$f")" ]
+		unzip -p "$jar" "$f" >"$out/migrations/$(basename "$f")"
+	done
+done
+tables=$(grep -ciE '^ *create table' "$out/killbill.sql")
+changes=$(ls "$out/migrations" | wc -l)
+echo "$tables tables, $changes changes"
+[ "$tables" -ge 60 ] && [ "$changes" -ge 30 ]

@@ -1,0 +1,20 @@
+<!-- Plain lines on the console only: Railway keeps the logs. Card numbers and passwords are
+     masked by Kill Bill's own converter, as in upstream's file. -->
+<configuration>
+  <conversionRule conversionWord="maskedMsg" converterClass="org.killbill.billing.server.log.obfuscators.ObfuscatorConverter" />
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%-5level %logger{0} [%X{req.requestId}] %maskedMsg%n</pattern>
+    </encoder>
+  </appender>
+  <logger name="org.jooq.Constants" level="OFF" />
+  <logger name="org.killbill.commons.jdbi.guice.DBIProvider" level="WARN" />
+  <logger name="org.skife.config" level="WARN" />
+  <logger name="org.killbill.commons.skeleton.config" level="WARN" />
+  <logger name="org.glassfish.jersey.logging" level="WARN" />
+  <logger name="org.ehcache" level="WARN" />
+  <logger name="jdbc" level="OFF" />
+  <root level="${KILLBILL_LOG_LEVEL:-INFO}">
+    <appender-ref ref="STDOUT" />
+  </root>
+</configuration>

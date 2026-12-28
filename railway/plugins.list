@@ -1,0 +1,5 @@
+stripe stripe-plugin 8.0.4
+adyen adyen-plugin 0.10.1
+braintree braintree-plugin 1.0.3
+gocardless gocardless-plugin 1.0.2
+analytics analytics-plugin 8.1.4
