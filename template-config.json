@@ -6,7 +6,7 @@
       "name": "Kaui",
       "build": {},
       "source": {
-        "image": "ghcr.io/two-workspaces/kill-bill-server/kaui:3fb921b"
+        "image": "ghcr.io/two-workspaces/kill-bill-server/kaui:8c21485"
       },
       "deploy": {
         "startCommand": null,
@@ -91,7 +91,7 @@
       "name": "KillBill",
       "build": {},
       "source": {
-        "image": "ghcr.io/two-workspaces/kill-bill-server:3fb921b"
+        "image": "ghcr.io/two-workspaces/kill-bill-server:8c21485"
       },
       "deploy": {
         "startCommand": null,
