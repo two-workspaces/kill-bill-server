@@ -38,12 +38,14 @@ if [ "$state" != done ]; then
 		log "the database already has Kill Bill's tables; leaving them as they are"
 		schema_mark killbill done
 	fi
-	for f in $share/sql/migrations/*.sql; do schema_mark "$(basename "$f" .sql)" done || schema_failed "$f"; done
+	schema_mark_done $(basename -as .sql $share/sql/migrations/*.sql) || schema_failed "the list of changes"
 	log "loading Kill Bill's tables"
 	load_sql killbill $share/sql/killbill.sql || schema_failed "Kill Bill's tables"
 else
 	# In the order Kill Bill numbers them, whichever part of it they belong to.
+	loaded=$(schema_done)
 	for f in $share/sql/migrations/*.sql; do
+		grep -qx "$(basename "$f" .sql)" <<<"$loaded" && continue
 		load_sql "$(basename "$f" .sql)" "$f" || schema_failed "$(basename "$f")"
 	done
 fi
@@ -113,12 +115,14 @@ for dir in $bundles/plugins/java/*/; do
 	[ -n "$ddl" ] || continue
 	changes=$(printf '%s\n' "$files" | grep -E '^migration/(mysql/)?V[0-9]+__[A-Za-z0-9_]+\.sql$' | sort)
 	if [ "$(schema_state "plugin:$name")" != done ]; then
-		for f in $changes; do schema_mark "$name:$(basename "$f" .sql)" done; done
+		schema_mark_done $(for f in $changes; do echo "$name:$(basename "$f" .sql)"; done)
 		unzip -p "$jar" "$ddl" >/tmp/plugin.sql
 		log "loading the tables of $name"
 		load_sql "plugin:$name" /tmp/plugin.sql || log "the tables of $name could not be loaded, so that plugin may not work"
 	else
+		loaded=$(schema_done)
 		for f in $changes; do
+			grep -qx "$name:$(basename "$f" .sql)" <<<"$loaded" && continue
 			unzip -p "$jar" "$f" >/tmp/plugin.sql
 			load_sql "$name:$(basename "$f" .sql)" /tmp/plugin.sql || log "$f of $name failed, so that plugin may not work"
 		done
@@ -184,10 +188,12 @@ heap=$((mem * 45 / 100))
 [ -n "$measured" ] || heap=640
 heap=$((heap < 320 ? 320 : heap > 1024 ? 1024 : heap))
 export JAVA_XMX=${JAVA_HEAP_MB:-$heap} JAVA_METASPACE=${JAVA_METASPACE:-256}
+# The Serial collector holds on to far less memory than G1 when little happens.
+export JAVA_GC=${JAVA_GC:-Serial}
 if [ -n "$measured" ] && [ "$mem" -lt 1500 ]; then
-	export JAVA_GC=${JAVA_GC:-Serial} JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-64} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-25}
+	export JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-64} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-25}
 else
-	export JAVA_GC=${JAVA_GC:-G1} JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-128} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-50}
+	export JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-128} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-50}
 fi
 export MALLOC_ARENA_MAX=2
 

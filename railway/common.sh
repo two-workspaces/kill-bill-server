@@ -113,6 +113,13 @@ schema_init() {
 }
 schema_state() { db -N "$DB_NAME" -e "SELECT state FROM railway_schema WHERE name='$1'"; }
 schema_mark() { db "$DB_NAME" -e "REPLACE INTO railway_schema (name, state) VALUES ('$1', '$2')"; }
+# schema_mark_done NAME...: in one statement; these take a connection each otherwise.
+schema_mark_done() {
+	local n values=
+	for n in "$@"; do values="$values,('$n','done')"; done
+	[ -z "$values" ] || db "$DB_NAME" -e "REPLACE INTO railway_schema (name, state) VALUES ${values#,}"
+}
+schema_done() { db -N "$DB_NAME" -e "SELECT name FROM railway_schema WHERE state='done'"; }
 # load_sql NAME FILE: a file cut short is loaded again past the statements that already took
 # effect ("already exists"); any other failure is reported.
 load_sql() {

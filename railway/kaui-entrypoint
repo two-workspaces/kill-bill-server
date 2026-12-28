@@ -104,12 +104,14 @@ export KAUI_ENCRYPTION_FILENAME=/var/lib/kaui/symmetric-encryption.yml
 
 heap=$((mem * 45 / 100))
 [ -n "$measured" ] || heap=640
-heap=$((heap < 320 ? 320 : heap > 1024 ? 1024 : heap))
+heap=$((heap < 320 ? 320 : heap > 640 ? 640 : heap))
 export JAVA_XMX=${JAVA_HEAP_MB:-$heap} JAVA_METASPACE=${JAVA_METASPACE:-320} JAVA_STACK=${JAVA_STACK:-2m}
+# The Serial collector holds on to far less memory than G1 when little happens.
+export JAVA_GC=${JAVA_GC:-Serial}
 if [ -n "$measured" ] && [ "$mem" -lt 1500 ]; then
-	export JAVA_GC=${JAVA_GC:-Serial} JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-64} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-15}
+	export JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-64} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-15}
 else
-	export JAVA_GC=${JAVA_GC:-G1} JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-128} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-30}
+	export JAVA_CODE_CACHE=${JAVA_CODE_CACHE:-128} TOMCAT_MAX_THREADS=${TOMCAT_MAX_THREADS:-30}
 fi
 export MALLOC_ARENA_MAX=2
 
