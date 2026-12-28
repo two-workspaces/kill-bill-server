@@ -122,7 +122,7 @@ load_sql() {
 	[ "$state" = loading ] && force=--force
 	schema_mark "$1" loading || return 1
 	out=$(db $force "$DB_NAME" <"$2" 2>&1)
-	if [ -n "$out" ] && printf '%s\n' "$out" | grep -vE '^ERROR (1050|1060|1061|1062|1091) ' | grep -q .; then
+	if [ -n "$(printf '%s\n' "$out" | grep -vE '^ERROR (1050|1060|1061|1062|1091) ')" ]; then
 		log "loading $1: $(printf '%s' "$out" | tail -n 3)"
 		return 1
 	fi

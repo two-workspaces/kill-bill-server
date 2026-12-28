@@ -107,6 +107,8 @@ for dir in $bundles/plugins/java/*/; do
 	[ -n "$jar" ] || jar=$(ls "$dir"*/*.jar 2>/dev/null | sort -V | tail -n 1)
 	[ -n "$jar" ] && [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || continue
 	files=$(unzip -Z1 "$jar" 2>/dev/null)
+	# Braintree's makes its own tables, and fails when they are already there.
+	grep -q '^org/flywaydb/core/Flyway\.class$' <<<"$files" && continue
 	ddl=$(printf '%s\n' "$files" | grep -E '(^|/)ddl\.sql$' | head -n 1)
 	[ -n "$ddl" ] || continue
 	changes=$(printf '%s\n' "$files" | grep -E '^migration/(mysql/)?V[0-9]+__[A-Za-z0-9_]+\.sql$' | sort)
@@ -163,6 +165,9 @@ org.killbill.persistent.bus.main.queue.mode=STICKY_EVENTS
 org.killbill.persistent.bus.external.queue.mode=STICKY_EVENTS
 org.killbill.persistent.bus.external.inMemory=false
 org.killbill.catalog.uri=
+org.killbill.notificationq.analytics.tableName=analytics_notifications
+org.killbill.notificationq.analytics.historyTableName=analytics_notifications_history
+org.killbill.analytics.lockSleepMilliSeconds=100
 PROPS
 umask 022
 chown tomcat:tomcat /var/lib/killbill/killbill.properties /var/lib/killbill/config/shiro.ini
