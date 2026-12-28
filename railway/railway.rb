@@ -23,6 +23,9 @@ KauiStandalone::Application.config.after_initialize do
     tenant.save!
     admin = Kaui::AllowedUser.where(kb_username: 'admin').first_or_create!(description: 'administrator')
     tenant.kaui_allowed_users << admin unless tenant.kaui_allowed_users.include?(admin)
+    # Otherwise the first sign-in adds this row, and a double click on the button adds it twice
+    # and shows an error. The password isn't in it: Kill Bill checks that at every sign-in.
+    Kaui::User.where(kb_username: 'admin').first_or_create!
   rescue StandardError => e
     warn "railway: Kaui could not store the first tenant (#{e.class}: #{e.message}); add it under Admin, Tenants"
   end
